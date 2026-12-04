@@ -17,4 +17,13 @@ describe("FileContent serialization", () => {
     content.decodeJSON({})
     expect(content.encodeJSON()).toEqual({ name: "", extension: "", size: 0, url: "" })
   })
+
+  it("keeps a url when the payload has no separate remote copy", () => {
+    // 合并转发通过 encodeJSON 重新打包内嵌消息；只带 url 的文件
+    //（如 VM 文档导出的 HTML）不能因为 remoteUrl 为空而被丢掉链接。
+    const content = new FileContent()
+    content.decodeJSON({ name: "report.html", extension: "html", size: 12, url: "/vm/report.html" })
+    content.remoteUrl = ""
+    expect(content.encodeJSON()).toMatchObject({ url: "/vm/report.html" })
+  })
 })

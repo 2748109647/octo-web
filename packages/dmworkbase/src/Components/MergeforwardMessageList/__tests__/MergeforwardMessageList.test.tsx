@@ -217,4 +217,62 @@ describe("MergeforwardMessageList mention rendering", () => {
     expect(container.textContent).toContain("doc.pdf");
     expect(container.querySelector("img")).toBeTruthy();
   });
+
+  it("opens the preview for a forwarded file that only carries remoteUrl", () => {
+    vi.clearAllMocks();
+    vi.mocked(WKApp.dataSource.commonDataSource.getFileURL).mockImplementation((url) => `/api/v1/files/${url}`);
+    const content: any = {
+      channelType: ChannelTypeGroup,
+      users: [],
+      msgs: [
+        {
+          contentType: MessageContentTypeConst.file,
+          content: { extension: "html", name: "report.html", size: 1024, remoteUrl: "report.html" },
+          fromUID: "sender",
+          messageID: "m1",
+          timestamp: 1,
+        },
+      ],
+    };
+    const { container } = render(
+      <I18nContext.Provider value={i18nValue as any}>
+        <MergeforwardMessageList mergeforwardContent={content} />
+      </I18nContext.Provider>,
+    );
+
+    const card = container.querySelector(".wk-mergeforward-file") as HTMLElement;
+    expect(card.className).toContain("wk-mergeforward-file--clickable");
+    fireEvent.click(card);
+    expect(WKApp.mittBus.emit).toHaveBeenCalledWith(
+      "wk:file-preview",
+      expect.objectContaining({ name: "report.html", extension: "html" }),
+    );
+  });
+
+  it("keeps a forwarded file without any URL non-clickable", () => {
+    vi.clearAllMocks();
+    const content: any = {
+      channelType: ChannelTypeGroup,
+      users: [],
+      msgs: [
+        {
+          contentType: MessageContentTypeConst.file,
+          content: { extension: "pdf", name: "doc.pdf", size: 2048 },
+          fromUID: "sender",
+          messageID: "m1",
+          timestamp: 1,
+        },
+      ],
+    };
+    const { container } = render(
+      <I18nContext.Provider value={i18nValue as any}>
+        <MergeforwardMessageList mergeforwardContent={content} />
+      </I18nContext.Provider>,
+    );
+
+    const card = container.querySelector(".wk-mergeforward-file") as HTMLElement;
+    expect(card.className).not.toContain("wk-mergeforward-file--clickable");
+    fireEvent.click(card);
+    expect(WKApp.mittBus.emit).not.toHaveBeenCalled();
+  });
 });
