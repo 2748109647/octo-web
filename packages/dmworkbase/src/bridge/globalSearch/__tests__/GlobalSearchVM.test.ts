@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   };
   const addChannelInfoListener = vi.fn(() => vi.fn());
   const remoteConfig = { docsOn: false, docsSearchOn: false };
+  const contactsList: any[] = [];
   return {
     ProviderListener,
     FakeSystemContent,
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => {
     messageContentManager,
     addChannelInfoListener,
     remoteConfig,
+    contactsList,
   };
 });
 
@@ -57,6 +59,11 @@ vi.mock("../../../App", () => ({
       uid: "self-uid",
       name: "Alice",
       selfDisplayName: () => "Alice",
+    },
+    dataSource: {
+      get contactsList() {
+        return mocks.contactsList;
+      },
     },
     remoteConfig: mocks.remoteConfig,
   },
@@ -98,6 +105,7 @@ describe("GlobalSearchVM", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.contactsList = [];
     mocks.remoteConfig.docsOn = false;
     mocks.remoteConfig.docsSearchOn = false;
     mocks.messageContentManager.getMessageContent.mockReturnValue(
@@ -335,5 +343,61 @@ describe("GlobalSearchVM", () => {
     vm.didUnMount();
 
     expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("merges local contacts matched by full pinyin when the server returns none", async () => {
+    mocks.searchLegacyGlobal.mockResolvedValue(result());
+    mocks.contactsList = [{ uid: "u-pinyin", name: "王海龙", remark: "" }];
+    const vm = new GlobalSearchVM();
+    vm.keyword = "wanghailong";
+
+    vm.requestSearch();
+    await vi.waitFor(() => expect(vm.searchResult).toBeTruthy());
+
+    expect(vm.searchResult.friends).toEqual([
+      expect.objectContaining({
+        channel_id: "u-pinyin",
+        channel_name: "王海龙",
+        channel_type: 1,
+      }),
+    ]);
+  });
+
+  it("dedupes local pinyin matches already returned by the server", async () => {
+    mocks.searchLegacyGlobal.mockResolvedValue(
+      result({
+        friends: [
+          { channel_id: "u-pinyin", channel_name: "王海龙", channel_type: 1 },
+        ],
+      })
+    );
+    mocks.contactsList = [{ uid: "u-pinyin", name: "王海龙", remark: "" }];
+    const vm = new GlobalSearchVM();
+    vm.keyword = "whl";
+
+    vm.requestSearch();
+    await vi.waitFor(() => expect(vm.searchResult).toBeTruthy());
+
+    expect(vm.searchResult.friends).toHaveLength(1);
+  });
+
+  it("does not merge local contacts again while loading more", async () => {
+    const firstMessages = Array.from({ length: 20 }, (_, index) => ({
+      id: `m${index + 1}`,
+      channel: { channel_remark: "" },
+    }));
+    mocks.searchLegacyGlobal
+      .mockResolvedValueOnce(result({ messages: firstMessages }))
+      .mockResolvedValueOnce(result());
+    mocks.contactsList = [{ uid: "u-pinyin", name: "王海龙", remark: "" }];
+    const vm = new GlobalSearchVM();
+    vm.keyword = "whl";
+
+    vm.requestSearch();
+    await vi.waitFor(() => expect(vm.searchResult).toBeTruthy());
+    vm.loadMore();
+    await vi.waitFor(() => expect(vm.loadMoreing).toBe(false));
+
+    expect(vm.searchResult.friends).toHaveLength(1);
   });
 });

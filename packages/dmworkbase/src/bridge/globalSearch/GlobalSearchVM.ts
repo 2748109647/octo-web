@@ -18,6 +18,7 @@ import {
   getCurrentImChannelInfo,
 } from "../../im-runtime/currentChannelRuntime";
 import { buildSelfContactEntry, shouldInjectSelf } from "./selfInject";
+import { mergeLocalContactMatches } from "./localContactMatches";
 
 /** Legacy contacts/groups bridge retained while the aggregated tabs migrate. */
 export default class GlobalSearchVM extends ProviderListener {
@@ -232,6 +233,19 @@ export default class GlobalSearchVM extends ProviderListener {
           }
         } else {
           this.searchResult = res;
+        }
+
+        // 服务端 /search/global 的联系人分支只按昵称匹配，没有本地拼音索引；
+        // 通讯录页却能按全拼/首字母命中同一个人（#1896）。这里用本地联系人
+        // 索引补齐，保证两个搜索入口对同一个人的匹配能力一致。只补第一页：
+        // loadMore 时服务端结果已经翻页，重复追加会让列表跳动。
+        if (!this.loadMoreing && !this.channel && this.searchResult) {
+          this.searchResult.friends = mergeLocalContactMatches(
+            this.searchResult.friends,
+            this.keyword,
+            WKApp.dataSource?.contactsList,
+            WKApp.loginInfo.uid
+          );
         }
 
         // 全局搜索联系人段特例：keyword 命中自己名字时把 self 拼进 friends。
