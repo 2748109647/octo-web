@@ -35,7 +35,9 @@ export class FileContent extends MediaMessageContent {
             "name": this.name || "",
             "extension": this.extension || "",
             "size": this.size || 0,
-            "url": this.remoteUrl || "",
+            // 合并转发会重新 encodeJSON 内嵌消息；remoteUrl 为空时保留 url，
+            // 否则归档会丢链接，接收方点开文件无反应。
+            "url": this.remoteUrl || this.url || "",
         }
         if (this.caption) {
             json["caption"] = this.caption

@@ -13,6 +13,7 @@ import { Toast } from "@douyinfe/semi-ui";
 import { Download } from "lucide-react";
 import type { ImageContent } from "../../Messages/Image/ImageContent";
 import { FileContent } from "../../Messages/File/FileContent";
+import { resolveSafeFileUrl } from "../../Messages/File";
 import { MessageContentTypeConst } from "../../Service/Const";
 import MergeforwardContent from "../../Messages/Mergeforward";
 import { dateFormat, getTimeStringAutoShort2 } from "../../Utils/time";
@@ -232,14 +233,9 @@ export default class MergeforwardMessageList extends Component<
     return actSize;
   }
   getFileURL(content: FileContent): string {
-    if (content.url && content.url !== "") {
-      const fileUrl = WKApp.dataSource.commonDataSource.getFileURL(content.url);
-      if (fileUrl && !fileUrl.startsWith("http")) {
-        return window.location.origin + "/" + fileUrl.replace(/^\//, "");
-      }
-      return fileUrl;
-    }
-    return "";
+    // 与普通文件消息共用同一解析：归档里的旧条目可能只有 remoteUrl，
+    // 只读 url 会让卡片变成“看着可点但点了无反应”的哑卡片。
+    return resolveSafeFileUrl(content);
   }
 
   private cachedRootStyle?: CSSStyleDeclaration;
